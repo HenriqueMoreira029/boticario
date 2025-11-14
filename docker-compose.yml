@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # Serviço 1: Sua API Flask
+  api:
+    build: .
+    container_name: flask_api
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      # --- CREDENCIAIS CORRIGIDAS COM ASPAS ---
+      # Verifique se o usuário é "postgres" ou "postgres/cloudsql"
+      - DB_USER=postgres
+      - DB_PASSWORD=VencedoresGPGb*1
+      - DB_NAME=rfid_esp32
+      
+      # --- CORRETO ---
+      - DB_HOST=proxy
+      - DB_PORT=5432
+    depends_on:
+      - proxy
+
+  # Serviço 2: O Google Cloud SQL Proxy
+  proxy:
+    image: gcr.io/cloud-sql-connectors/cloud-sql-proxy
+    container_name: cloud_sql_proxy
+    command:
+      - "--address=0.0.0.0"
+      - "sunny-furnace-477317-n9:southamerica-east1:cloudsqllookerstudio"
+    volumes:
+      - ./chave-gcloud.json:/credentials.json
+    environment:
+      - GOOGLE_APPLICATION_CREDENTIALS=/credentials.json
+    restart: always
+
+  # Serviço 3: O Broker MQTT
+  mqtt_broker:
+    image: eclipse-mosquitto:latest
+    container_name: mqtt_broker
+    restart: always
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+  
+  # Serviço 4: O "Cérebro"
+  logic_service:
+    build:
+      context: ./logic_service
+    container_name: logic_service
+    restart: always
+    depends_on:
+      - api
+      - mqtt_broker
